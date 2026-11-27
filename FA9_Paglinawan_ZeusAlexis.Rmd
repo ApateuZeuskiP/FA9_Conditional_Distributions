@@ -1,0 +1,550 @@
+---
+title: "APM1110_FA9_Paglinawan_ZeusAlexis"
+author: "Zeus Paglinawan"
+date: "`r Sys.Date()`"
+output:
+  pdf_document: default
+  html_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 7,
+  fig.height = 5
+)
+set.seed(1110)
+```
+
+# 1. Introduction
+
+This assessment examines stochastic independence, sums of independent random variables, and conditional distributions for both discrete and continuous random variables. Simulated data are used so that the probability distributions and their parameters are clearly defined and the results can be reproduced using R.
+
+The analysis uses numerical summaries, probability tables, graphs, and interpretations to explain the relationship between random variables and how conditioning affects probability distributions.
+
+# 2. Dataset Description or Simulation Design
+
+Four separate simulations are used:
+
+1. **Stochastic independence:** Two independently generated continuous random variables, where \(X\) follows a standard normal distribution and \(Y\) follows a uniform distribution.
+2. **Sums of independent random variables:** \(X\) follows a Poisson distribution with parameter \(\lambda=4\), while \(Y\) follows a Binomial distribution with \(n=10\) and \(p=0.30\).
+3. **Discrete conditional distributions:** Two categorical random variables are generated from a specified joint probability distribution. \(X\) represents a study method and \(Y\) represents the assessment outcome.
+4. **Continuous conditional distributions:** Two correlated normally distributed random variables are generated. \(X\) and \(Y\) represent two continuous measurements with a positive linear relationship.
+
+A fixed random seed is used to make the simulations reproducible.
+
+# 3. Stochastic Independence
+
+## 3.1 Description of the Two Random Variables
+
+For this part, 5,000 observations are generated for two independent continuous random variables.
+
+- \(X \sim N(0,1)\): a normally distributed random variable with mean 0 and variance 1.
+- \(Y \sim U(0,1)\): a uniformly distributed random variable between 0 and 1.
+
+The variables are generated separately using R's random number generation functions. Since the generation of \(X\) does not depend on \(Y\), and vice versa, they are designed to be independent.
+
+```{r part1-generation}
+set.seed(1110)
+
+n1 <- 5000
+X1 <- rnorm(n1, mean = 0, sd = 1)
+Y1 <- runif(n1, min = 0, max = 1)
+
+part1_data <- data.frame(X = X1, Y = Y1)
+
+head(part1_data)
+```
+
+## 3.2 Relationship Between the Variables
+
+A scatterplot and the sample correlation coefficient are used to examine the relationship between \(X\) and \(Y\).
+
+```{r part1-relationship}
+plot(
+  X1, Y1,
+  main = "Relationship Between X and Y",
+  xlab = "X: Standard Normal",
+  ylab = "Y: Uniform(0, 1)",
+  pch = 16,
+  col = rgb(0, 0, 1, 0.25)
+)
+
+correlation_1 <- cor(X1, Y1)
+correlation_1
+```
+
+**Interpretation:** The calculated correlation coefficient is approximately 0.0021, which is very close to zero. This indicates that there is almost no linear relationship between X and Y in the simulated data. Since the two variables were generated independently, the result is consistent with the assumption of stochastic independence.
+
+## 3.3 Joint and Marginal Distributions
+
+The marginal distributions describe the behavior of each variable separately, while the joint distribution describes the behavior of \(X\) and \(Y\) together.
+
+```{r part1-marginals}
+par(mfrow = c(1, 2))
+
+hist(
+  X1, probability = TRUE, breaks = 30,
+  main = "Marginal Distribution of X",
+  xlab = "X",
+  col = "lightblue",
+  border = "white"
+)
+curve(dnorm(x, mean = 0, sd = 1),
+      add = TRUE, col = "blue", lwd = 2)
+
+hist(
+  Y1, probability = TRUE, breaks = 30,
+  main = "Marginal Distribution of Y",
+  xlab = "Y",
+  col = "lightgreen",
+  border = "white"
+)
+curve(dunif(x, min = 0, max = 1),
+      from = 0, to = 1, add = TRUE, col = "darkgreen", lwd = 2)
+
+par(mfrow = c(1, 1))
+```
+
+To examine the factorization criterion empirically, the ranges of both variables are divided into intervals. The joint probabilities are compared with the products of their corresponding marginal probabilities.
+
+```{r part1-factorization}
+x_breaks <- seq(-4, 4, length.out = 9)
+y_breaks <- seq(0, 1, length.out = 6)
+
+x_group <- cut(X1, breaks = x_breaks, include.lowest = TRUE)
+y_group <- cut(Y1, breaks = y_breaks, include.lowest = TRUE)
+
+joint_probability <- prop.table(table(x_group, y_group))
+marginal_x <- prop.table(table(x_group))
+marginal_y <- prop.table(table(y_group))
+
+expected_joint <- outer(
+  as.numeric(marginal_x),
+  as.numeric(marginal_y)
+)
+
+comparison <- data.frame(
+  X_Interval = rep(rownames(joint_probability), times = ncol(joint_probability)),
+  Y_Interval = rep(colnames(joint_probability), each = nrow(joint_probability)),
+  Observed_Joint = as.vector(joint_probability),
+  Product_of_Marginals = as.vector(expected_joint)
+)
+
+head(comparison, 10)
+```
+
+The theoretical factorization criterion for independence is:
+
+\[
+f_{X,Y}(x,y)=f_X(x)f_Y(y)
+\]
+
+For discrete random variables, the equivalent criterion uses probability mass functions. For continuous random variables, it uses probability density functions. The table above compares empirical probabilities across intervals, so small differences are expected because of random sampling.
+
+## 3.4 Evaluation of Independence
+
+The two variables were generated independently. Their sample correlation should be close to zero, and their empirical joint probabilities should be reasonably close to the products of their marginal probabilities.
+
+**Interpretation:** The results support the assumption that \(X\) and \(Y\) are independent. The factorization criterion states that the joint density of independent continuous random variables is the product of their marginal densities. The small differences in the empirical table do not necessarily indicate dependence; they can occur because the simulation uses a finite sample.
+
+# 4. Sums of Independent Random Variables
+
+## 4.1 Probability Distributions and Parameters
+
+For this part, two independent random variables are defined:
+
+- \(X \sim \operatorname{Poisson}(\lambda=4)\)
+- \(Y \sim \operatorname{Binomial}(n=10,p=0.30)\)
+
+For a Poisson random variable:
+
+\[
+E(X)=\lambda=4,\qquad Var(X)=\lambda=4
+\]
+
+For a Binomial random variable:
+
+\[
+E(Y)=np=10(0.30)=3
+\]
+
+\[
+Var(Y)=np(1-p)=10(0.30)(0.70)=2.1
+\]
+
+The two variables are generated independently.
+
+## 4.2 Generation of at Least 5,000 Observations
+
+```{r part2-generation}
+set.seed(2220)
+
+n2 <- 5000
+
+X2 <- rpois(n2, lambda = 4)
+Y2 <- rbinom(n2, size = 10, prob = 0.30)
+
+S <- X2 + Y2
+
+head(data.frame(X = X2, Y = Y2, S = S))
+```
+
+## 4.3 Distribution of the Sum
+
+The new random variable is defined as:
+
+\[
+S=X+Y
+\]
+
+A histogram is used to examine the simulated distribution of \(S\).
+
+```{r part2-histogram}
+hist(
+  S,
+  probability = TRUE,
+  breaks = seq(min(S) - 0.5, max(S) + 0.5, by = 1),
+  main = "Simulated Distribution of S = X + Y",
+  xlab = "Values of S",
+  col = "lightblue",
+  border = "white"
+)
+
+lines(
+  density(S),
+  col = "red",
+  lwd = 2
+)
+```
+
+## 4.4 Theoretical and Simulated Expected Values and Variances
+
+Because \(X\) and \(Y\) are independent:
+
+\[
+E(S)=E(X+Y)=E(X)+E(Y)
+\]
+
+\[
+E(S)=4+3=7
+\]
+
+The variance of the sum is:
+
+\[
+Var(S)=Var(X+Y)=Var(X)+Var(Y)
+\]
+
+\[
+Var(S)=4+2.1=6.1
+\]
+
+The simulated values are calculated using the sample mean and sample variance.
+
+```{r part2-comparison}
+theoretical_mean_S <- 4 + (10 * 0.30)
+theoretical_variance_S <- 4 + (10 * 0.30 * (1 - 0.30))
+
+simulated_mean_S <- mean(S)
+simulated_variance_S <- var(S)
+
+comparison_S <- data.frame(
+  Measure = c("Expected Value", "Variance"),
+  Theoretical = c(theoretical_mean_S, theoretical_variance_S),
+  Simulated = c(simulated_mean_S, simulated_variance_S)
+)
+
+comparison_S
+```
+
+**Interpretation:** The theoretical expected value of S is 7, while the simulated expected value is 7.0014. For the variance, the theoretical value is 6.1, compared with the simulated value of approximately 5.9930. Although there are small differences, the results are close to the theoretical values. This supports the properties of sums of independent random variables, where the expected values and variances are added.
+
+# 5. Conditional Distributions – Discrete Case
+
+## 5.1 Joint Probability Distribution
+
+For this part, two discrete random variables are defined:
+
+- \(X\): study method, with categories Method A, Method B, and Method C.
+- \(Y\): assessment outcome, with categories Fail and Pass.
+
+The following joint probability distribution is used:
+
+| Study Method (X) | Fail | Pass | Total |
+|---|---:|---:|---:|
+| Method A | 0.20 | 0.10 | 0.30 |
+| Method B | 0.10 | 0.30 | 0.40 |
+| Method C | 0.05 | 0.25 | 0.30 |
+| **Total** | **0.35** | **0.65** | **1.00** |
+
+The probabilities add up to 1, making this a valid joint probability distribution.
+
+```{r part3-joint}
+joint_table <- matrix(
+  c(0.20, 0.10,
+    0.10, 0.30,
+    0.05, 0.25),
+  nrow = 3,
+  byrow = TRUE,
+  dimnames = list(
+    Study_Method = c("Method A", "Method B", "Method C"),
+    Outcome = c("Fail", "Pass")
+  )
+)
+
+joint_table
+sum(joint_table)
+```
+
+To obtain empirical observations, 5,000 pairs are simulated using the specified joint probabilities.
+
+```{r part3-simulation}
+set.seed(3330)
+
+categories <- expand.grid(
+  Study_Method = rownames(joint_table),
+  Outcome = colnames(joint_table),
+  stringsAsFactors = FALSE
+)
+
+categories$Probability <- as.vector(joint_table)
+
+sampled_rows <- sample(
+  seq_len(nrow(categories)),
+  size = 5000,
+  replace = TRUE,
+  prob = categories$Probability
+)
+
+discrete_data <- categories[sampled_rows, c("Study_Method", "Outcome")]
+
+head(discrete_data)
+```
+
+## 5.2 Marginal Probability Distributions
+
+The marginal probability distribution of \(X\) is obtained by adding the probabilities across each row. The marginal distribution of \(Y\) is obtained by adding the probabilities down each column.
+
+```{r part3-marginals}
+marginal_X <- rowSums(joint_table)
+marginal_Y <- colSums(joint_table)
+
+marginal_X
+marginal_Y
+```
+
+The theoretical marginal probabilities are:
+
+\[
+P(X=A)=0.30,\quad P(X=B)=0.40,\quad P(X=C)=0.30
+\]
+
+\[
+P(Y=\text{Fail})=0.35,\quad P(Y=\text{Pass})=0.65
+\]
+
+## 5.3 Conditional Probability Distribution of X Given Y = Pass
+
+The conditional probability formula is:
+
+\[
+P(X=x\mid Y=y)=\frac{P(X=x,Y=y)}{P(Y=y)}
+\]
+
+For \(Y=\text{Pass}\):
+
+\[
+P(X=A\mid Y=\text{Pass})=\frac{0.10}{0.65}=0.1538
+\]
+
+\[
+P(X=B\mid Y=\text{Pass})=\frac{0.30}{0.65}=0.4615
+\]
+
+\[
+P(X=C\mid Y=\text{Pass})=\frac{0.25}{0.65}=0.3846
+\]
+
+```{r part3-conditional}
+conditional_X_given_pass <- joint_table[, "Pass"] / marginal_Y["Pass"]
+
+conditional_X_given_pass
+
+# Empirical conditional distribution from the simulated observations
+empirical_conditional <- prop.table(
+  table(discrete_data$Study_Method[discrete_data$Outcome == "Pass"])
+)
+
+empirical_conditional
+```
+
+## 5.4 Interpretation
+
+The conditional distribution shows that among observations with a passing outcome, Method B has the highest probability at approximately 0.4615 or 46.15%. Method C follows at approximately 38.46%, while Method A has the lowest probability at approximately 15.38%.
+
+The conditional distribution differs from the original marginal distribution of \(X\). For example, Method B has a marginal probability of 0.40, but its conditional probability given a passing outcome is approximately 0.4615. This indicates that the study method and assessment outcome are dependent in the specified joint distribution. Knowing the outcome changes the probability distribution of the study method.
+
+# 6. Conditional Distributions – Continuous Case
+
+## 6.1 Generation and Description of Two Continuous Random Variables
+
+For this part, 5,000 observations are generated for two correlated continuous random variables.
+
+The variables are constructed as follows:
+
+\[
+Z \sim N(0,1),\qquad E \sim N(0,1)
+\]
+
+where \(Z\) and \(E\) are independent standard normal random variables.
+
+\[
+X=50+10Z
+\]
+
+\[
+Y=70+12(0.6Z+0.8E)
+\]
+
+Therefore, \(X\) has a normal distribution with mean 50 and standard deviation 10. The variable \(Y\) has a normal distribution with mean 70 and standard deviation 12. The construction produces a positive correlation of approximately 0.60 between \(X\) and \(Y\).
+
+```{r part4-generation}
+set.seed(4440)
+
+n4 <- 5000
+
+Z <- rnorm(n4)
+E <- rnorm(n4)
+
+X4 <- 50 + 10 * Z
+Y4 <- 70 + 12 * (0.6 * Z + 0.8 * E)
+
+continuous_data <- data.frame(X = X4, Y = Y4)
+
+head(continuous_data)
+
+summary(continuous_data)
+cor(X4, Y4)
+```
+
+## 6.2 Marginal and Joint Distributions
+
+Histograms with density curves are used to examine the marginal distributions. A scatterplot is used to examine the joint relationship between the variables.
+
+```{r part4-marginals}
+par(mfrow = c(1, 2))
+
+hist(
+  X4,
+  probability = TRUE,
+  breaks = 30,
+  main = "Marginal Distribution of X",
+  xlab = "X",
+  col = "lightblue",
+  border = "white"
+)
+lines(density(X4), col = "blue", lwd = 2)
+
+hist(
+  Y4,
+  probability = TRUE,
+  breaks = 30,
+  main = "Marginal Distribution of Y",
+  xlab = "Y",
+  col = "lightgreen",
+  border = "white"
+)
+lines(density(Y4), col = "darkgreen", lwd = 2)
+
+par(mfrow = c(1, 1))
+```
+
+```{r part4-joint}
+plot(
+  X4, Y4,
+  main = "Joint Relationship Between X and Y",
+  xlab = "X",
+  ylab = "Y",
+  pch = 16,
+  col = rgb(0, 0, 1, 0.20)
+)
+
+abline(lm(Y4 ~ X4), col = "red", lwd = 2)
+```
+
+**Interpretation:** Both histograms show approximately bell-shaped distributions, which is consistent with the normal distributions used in the simulation. The scatterplot also shows a positive relationship between X and Y. The calculated correlation coefficient of 0.6004 confirms this positive association, meaning that higher values of X generally correspond to higher values of Y.
+
+## 6.3 Empirical Conditional Distribution of X Given an Interval of Y
+
+The conditional distribution is examined by selecting observations for which \(Y\) is between 68 and 72.
+
+```{r part4-conditional}
+selected_X <- X4[Y4 >= 68 & Y4 <= 72]
+
+length(selected_X)
+```
+
+The histogram and density curve below show the empirical conditional distribution of \(X\) within the selected interval of \(Y\).
+
+```{r part4-conditional-plot}
+hist(
+  selected_X,
+  probability = TRUE,
+  breaks = 25,
+  main = "Conditional Distribution of X Given 68 <= Y <= 72",
+  xlab = "X",
+  col = "lightblue",
+  border = "white"
+)
+
+lines(
+  density(selected_X),
+  col = "red",
+  lwd = 2
+)
+```
+
+For comparison, the conditional sample mean and standard deviation are calculated alongside the unconditional values.
+
+```{r part4-conditional-summary}
+conditional_summary <- data.frame(
+  Measure = c("Mean of X", "Standard Deviation of X"),
+  Unconditional = c(mean(X4), sd(X4)),
+  Conditional = c(mean(selected_X), sd(selected_X))
+)
+
+conditional_summary
+```
+
+## 6.4 Interpretation of the Conditional Distribution
+
+The conditional distribution describes the values of X among observations where Y falls between 68 and 72. After selecting the 650 observations in this interval, the conditional mean of X is approximately 50.2846, compared with the original mean of 50.1060. The conditional standard deviation also decreases from 10.0901 to 7.9851. This shows that restricting Y to a particular interval affects the distribution of X. The smaller standard deviation indicates that the selected values of X are more concentrated around their mean.
+
+The conditional density function is:
+
+\[
+f_{X\mid Y}(x\mid y)=\frac{f_{X,Y}(x,y)}{f_Y(y)}
+\]
+
+This formula explains that the conditional density of \(X\), given a particular value of \(Y=y\), is obtained by dividing the joint density by the marginal density of \(Y\), provided that \(f_Y(y)>0\). In this assessment, an interval of \(Y\) is selected to obtain an empirical conditional distribution rather than conditioning on one exact continuous value.
+
+# 7. Conclusion
+
+The simulations demonstrate the concepts of stochastic independence, sums of independent random variables, and conditional distributions.
+
+In Part 1, the two continuous random variables were generated independently. Their sample correlation was approximately 0.0021, and their empirical joint probabilities were expected to be reasonably close to the products of their marginal probabilities. These findings support the factorization criterion for independence.
+
+In Part 2, the sum of an independent Poisson random variable and Binomial random variable was examined. The theoretical expected value was 7, while the simulated expected value was 7.0014. The theoretical variance was 6.1, compared with the simulated variance of approximately 5.9930. These results support the properties of sums of independent random variables, where their expected values and variances are added.
+
+In Part 3, the conditional distribution of the study method given a passing outcome showed that Method B had the highest conditional probability. The conditional probabilities differed from the marginal probabilities, demonstrating that the two discrete random variables were dependent.
+
+In Part 4, the two continuous random variables showed a positive relationship. Selecting observations where \(Y\) was between 68 and 72 changed the observed distribution of \(X\). This demonstrated how conditioning on one continuous random variable affects the distribution of another.
+
+Overall, the assessment shows that joint, marginal, and conditional distributions are useful for understanding relationships between random variables. It also demonstrates how R can be used to simulate data, calculate probabilities, examine distributions, and interpret statistical results.
+
+# 8. References
+
+No external datasets or outside sources were used. All datasets in this assessment were simulated in R using the probability distributions and parameters specified in the analysis.
